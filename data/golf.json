@@ -1,0 +1,54 @@
+{
+  "freshness": {
+    "state": "local",
+    "label": "Fallback"
+  },
+  "tournament": "U.S. Open",
+  "badge": "Major",
+  "isMajor": true,
+  "subhead": "Leaderboard fallback",
+  "broadcast": "Check TV window",
+  "leaders": [
+    {
+      "position": "1",
+      "name": "Wyndham Clark",
+      "displayName": "Wyndham Clark",
+      "score": "-7",
+      "highlight": false,
+      "dislike": false
+    },
+    {
+      "position": "T2",
+      "name": "Xander Schauffele",
+      "displayName": "Xander Schauffele",
+      "score": "-3",
+      "highlight": true,
+      "dislike": false
+    },
+    {
+      "position": "T2",
+      "name": "Matt Fitzpatrick",
+      "displayName": "Matt Fitzpatrick",
+      "score": "-3",
+      "highlight": false,
+      "dislike": false
+    },
+    {
+      "position": "T4",
+      "name": "Rory McIlroy",
+      "displayName": "Rory McIlroy",
+      "score": "-2",
+      "highlight": true,
+      "dislike": false
+    },
+    {
+      "position": "T5",
+      "name": "Scottie Scheffler",
+      "displayName": "Scottie Scheffler",
+      "score": "-1",
+      "highlight": true,
+      "dislike": false
+    }
+  ],
+  "note": "Fallback leaderboard. Live ESPN failed or tournament inactive."
+}

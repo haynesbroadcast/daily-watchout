@@ -1,0 +1,15 @@
+{
+  "freshness": {
+    "state": "stale",
+    "label": "Fallback"
+  },
+  "flight": "AS236",
+  "airlineCode": "AS",
+  "airlineName": "Alaska",
+  "departureCode": "PDX",
+  "arrivalCode": "SFO",
+  "route": "PDX \u2192 SFO",
+  "times": "Fallback flight data",
+  "detail": "Flighty lookup unavailable.",
+  "equipmentModelName": "Boeing 737 MAX 9"
+}

@@ -1,0 +1,9 @@
+{
+  "freshness": {
+    "state": "local",
+    "label": "Rules"
+  },
+  "name": "Farmers Markets",
+  "markets": [],
+  "detail": "Rule-based market schedule."
+}

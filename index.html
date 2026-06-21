@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Daily Watchout</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">DAILY WATCHOUT</p>
+        <h1 id="page-title">Today</h1>
+      </div>
+      <div class="topbar-meta">
+        <span class="status-dot"></span>
+        <span id="last-updated">Loading…</span>
+      </div>
+    </header>
+
+    <section class="masonry-grid">
+      <article class="card card-hero span-4">
+        <div class="card-header">
+          <div><p class="card-kicker">Morning read</p><h2>Outlook</h2></div>
+          <span class="freshness" id="summary-status" data-freshness="mock">Loading</span>
+        </div>
+        <p class="hero-copy" id="summary-copy">Loading today’s outlook…</p>
+        <div class="hero-tags" id="summary-tags"></div>
+      </article>
+
+      <article class="card span-1">
+        <div class="card-header">
+          <div><p class="card-kicker" id="weather-location">Redwood City</p><h2>Weather</h2></div>
+          <span class="freshness" id="weather-status" data-freshness="mock">Loading</span>
+        </div>
+        <div class="temp-row"><span class="temperature" id="weather-temp">--°</span><span class="weather-icon" id="weather-icon">☁️</span></div>
+        <p id="weather-note">Loading weather…</p>
+        <div class="weather-timeline" id="weather-timeline"></div>
+        <p class="detail" id="weather-detail"></p>
+      </article>
+
+      <article class="card span-1">
+        <div class="card-header">
+          <div><p class="card-kicker">Local</p><h2>Market</h2></div>
+          <span class="freshness" id="market-status" data-freshness="unwired">Loading</span>
+        </div>
+        <p class="primary-line" id="market-name">Farmers Markets</p>
+        <div class="market-list" id="market-list"></div>
+        <p class="detail" id="market-detail"></p>
+      </article>
+
+      <article class="card span-1">
+        <div class="card-header">
+          <div><p class="card-kicker">Transit</p><h2>Caltrain</h2></div>
+          <span class="freshness" id="caltrain-status" data-freshness="unwired">Loading</span>
+        </div>
+        <p class="primary-line" id="caltrain-route">Redwood City</p>
+        <div class="train-board">
+          <div>
+            <strong>Northbound</strong>
+            <div class="chip-row" id="caltrain-northbound"></div>
+          </div>
+          <div>
+            <strong>Southbound</strong>
+            <div class="chip-row" id="caltrain-southbound"></div>
+          </div>
+        </div>
+        <p class="detail" id="caltrain-detail"></p>
+        <p class="detail alert-note" id="caltrain-alert"></p>
+      </article>
+
+      <article class="card span-2 card-sports card-major" id="golf-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Golf</p><h2 id="golf-title">Golf</h2></div>
+          <span class="major-badge" id="golf-badge">Loading</span>
+        </div>
+        <div class="sports-subhead"><span id="golf-subhead"></span><strong id="golf-broadcast"></strong></div>
+        <div class="leaderboard" id="golf-leaderboard"></div>
+        <p class="detail" id="golf-note"></p>
+      </article>
+
+      <article class="card span-2 card-worldcup" id="worldcup-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Soccer</p><h2>World Cup</h2></div>
+          <span class="freshness" id="worldcup-status" data-freshness="mock">Loading</span>
+        </div>
+        <div class="worldcup-rail">
+          <div class="worldcup-today">
+            <span id="worldcup-count">Today</span>
+            <strong id="worldcup-live-count">Checking…</strong>
+          </div>
+          <div class="match-list" id="worldcup-matches"></div>
+        </div>
+        <p class="detail" id="worldcup-note"></p>
+      </article>
+
+      <article class="card span-1">
+        <div class="card-header">
+          <div><p class="card-kicker">Travel</p><h2>Flights</h2></div>
+          <span class="freshness" id="flights-status" data-freshness="unwired">Loading</span>
+        </div>
+        <div class="flight-card-body">
+          <div>
+            <p class="flight-code" id="flight-code">AS236</p>
+            <p class="flight-airline" id="flight-airline">Loading…</p>
+          </div>
+          <div class="airline-mark" id="airline-mark">AS</div>
+        </div>
+
+        <div class="route-map">
+          <svg viewBox="0 0 360 140" role="img" aria-label="Flight route">
+            <path class="route-arc" d="M58 98 C130 30, 230 30, 302 98"></path>
+            <circle class="route-dot" cx="58" cy="98" r="7"></circle>
+            <circle class="route-dot" cx="302" cy="98" r="7"></circle>
+            <text id="flight-dep-code-svg" x="58" y="124" text-anchor="middle">---</text>
+            <text id="flight-arr-code-svg" x="302" y="124" text-anchor="middle">---</text>
+            <text class="plane-glyph" x="180" y="60" text-anchor="middle">✈</text>
+          </svg>
+        </div>
+
+        <p id="flight-route" class="primary-line compact-line"></p>
+        <p id="flight-times"></p>
+        <p class="detail" id="flight-detail"></p>
+        <div class="aircraft-strip">
+          <span class="aircraft-icon">▰▰▰✈</span>
+          <span id="aircraft-name"></span>
+        </div>
+      </article>
+
+      <article class="card span-1">
+        <div class="card-header">
+          <div><p class="card-kicker">Nearby</p><h2>Local</h2></div>
+          <span class="freshness" id="local-status" data-freshness="unwired">Loading</span>
+        </div>
+        <p class="primary-line" id="local-title">Art, wine, festivals</p>
+        <p class="detail" id="local-detail"></p>
+      </article>
+
+      <article class="card span-2" id="house-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Home</p><h2>House Watch</h2></div>
+          <span class="freshness" id="house-status" data-freshness="ops">Loading</span>
+        </div>
+        <div class="simple-list" id="house-list"></div>
+        <p class="detail" id="house-detail"></p>
+      </article>
+
+      <article class="card span-2">
+        <div class="card-header">
+          <div><p class="card-kicker">Spanish</p><h2>Hoy en Español</h2></div>
+          <span class="freshness" id="spanish-status" data-freshness="ops">Daily</span>
+        </div>
+        <p class="primary-line compact-line" id="spanish-phrase"></p>
+        <p id="spanish-meaning"></p>
+        <p class="detail" id="spanish-example"></p>
+        <p class="detail alert-note" id="spanish-note"></p>
+      </article>
+
+      <article class="card span-2" id="brief-card">
+        <div class="card-header">
+          <div><p class="card-kicker">International</p><h2>World Brief</h2></div>
+          <span class="freshness" id="brief-status" data-freshness="stale">Loading</span>
+        </div>
+        <div class="simple-list" id="brief-list"></div>
+        <p class="detail" id="brief-detail"></p>
+      </article>
+
+      <article class="card span-2" id="history-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Coffee Read</p><h2>On This Day</h2></div>
+          <span class="freshness" id="history-status" data-freshness="ops">Daily</span>
+        </div>
+        <p class="primary-line compact-line" id="history-title"></p>
+        <p id="history-detail"></p>
+      </article>
+
+      <article class="card span-2" id="countdown-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Heads Up</p><h2>Countdowns</h2></div>
+          <span class="freshness" id="countdown-status" data-freshness="ops">Loading</span>
+        </div>
+        <div class="simple-list" id="countdown-list"></div>
+        <p class="detail" id="countdown-detail"></p>
+      </article>
+
+
+      <article class="card span-2 card-scoreboard">
+        <div class="card-header">
+          <div><p class="card-kicker">External Control</p><h2>SportsMatrix</h2></div>
+          <span class="freshness" data-freshness="external">scoreboard.local</span>
+        </div>
+
+        <a class="primary-link" href="http://scoreboard.local" target="_blank" rel="noopener">Open SportsMatrix UI</a>
+
+        <form method="post" action="http://scoreboard.local" target="scoreboard-hidden-frame">
+          <input type="hidden" name="brightness" value="50" />
+          <div class="button-grid">
+            <button type="submit" name="sport" value="golf">Golf</button>
+            <button type="submit" name="sport" value="mlb">MLB</button>
+            <button type="submit" name="sport" value="worldcup">World Cup</button>
+            <button type="submit" name="sport" value="clock">Clock</button>
+          </div>
+        </form>
+
+        <div class="button-grid utility">
+          <form method="post" action="http://scoreboard.local/refresh" target="scoreboard-hidden-frame"><button type="submit">Refresh</button></form>
+          <form method="post" action="http://scoreboard.local/restart" target="scoreboard-hidden-frame"><button type="submit">Restart</button></form>
+          <form method="post" action="http://scoreboard.local/test-pattern" target="scoreboard-hidden-frame"><button type="submit">Test</button></form>
+        </div>
+
+        <iframe name="scoreboard-hidden-frame" title="SportsMatrix command target"></iframe>
+      </article>
+
+      <article class="card span-2">
+        <div class="card-header">
+          <div><p class="card-kicker">Exceptions</p><h2>Watchout</h2></div>
+          <span class="freshness" id="watchout-status" data-freshness="ops">Loading</span>
+        </div>
+        <ul class="watch-list" id="watchout-list"></ul>
+      </article>
+
+      <article class="card span-4 footer-card">
+        <div class="card-header">
+          <div><p class="card-kicker">Build</p><h2>Module Status</h2></div>
+          <span class="freshness" data-freshness="ops">v0.8.7</span>
+        </div>
+        <div class="module-status" id="module-status"></div>
+      </article>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

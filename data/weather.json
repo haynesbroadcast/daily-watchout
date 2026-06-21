@@ -1,0 +1,11 @@
+{
+  "freshness": {
+    "state": "stale",
+    "label": "Fallback"
+  },
+  "location": "Redwood City",
+  "temperature": "--°",
+  "icon": "☀️",
+  "note": "Weather fallback loaded.",
+  "detail": "Live Open-Meteo fetch failed."
+}

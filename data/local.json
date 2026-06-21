@@ -1,0 +1,8 @@
+{
+  "freshness": {
+    "state": "stub",
+    "label": "Stub"
+  },
+  "title": "Art, wine, festivals",
+  "detail": "Backend endpoint exists. Next: source nearby events and keep this curated."
+}

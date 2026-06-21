@@ -1,0 +1,11 @@
+{
+  "freshness": {
+    "state": "ops",
+    "label": "Ops"
+  },
+  "items": [
+    "Dogfood tomorrow: what did you look at first?",
+    "What felt useful while making breakfast?",
+    "What felt like noise?"
+  ]
+}

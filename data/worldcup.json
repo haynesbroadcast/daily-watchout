@@ -1,0 +1,43 @@
+{
+  "freshness": {
+    "state": "stale",
+    "label": "Fallback"
+  },
+  "matches": [
+    {
+      "home": "Netherlands",
+      "homeFlag": "🇳🇱",
+      "away": "Sweden",
+      "awayFlag": "🇸🇪",
+      "status": "final",
+      "score": "5–1",
+      "time": "10:00a"
+    },
+    {
+      "home": "Germany",
+      "homeFlag": "🇩🇪",
+      "away": "Côte d’Ivoire",
+      "awayFlag": "🇨🇮",
+      "status": "final",
+      "score": "2–1",
+      "time": "1:00p"
+    },
+    {
+      "home": "Ecuador",
+      "homeFlag": "🇪🇨",
+      "away": "Curaçao",
+      "awayFlag": "🇨🇼",
+      "status": "scheduled",
+      "time": "5:00p"
+    },
+    {
+      "home": "Tunisia",
+      "homeFlag": "🇹🇳",
+      "away": "Japan",
+      "awayFlag": "🇯🇵",
+      "status": "scheduled",
+      "time": "9:00p"
+    }
+  ],
+  "note": "Fallback World Cup data includes late Pacific match."
+}
