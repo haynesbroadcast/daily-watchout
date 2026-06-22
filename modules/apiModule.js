@@ -167,18 +167,23 @@ function renderWorldCup(data) {
 }
 
 function renderFlights(data) {
-  if (data.hidden) { const card = $("flights-card"); if (card) card.hidden = true; return; }
+  const card = $("flights-card");
+  if (card) card.hidden = !!data.hidden;
+  if (data.hidden) return;
+  setFreshness("flights-status", data.freshness || { state: "ops", label: "Clear" });
 
-  setFreshness("flights-status", data.freshness);
-  $("flight-code").textContent = data.flight || "Flight";
-  $("flight-airline").textContent = data.airlineName || "";
-  $("airline-mark").textContent = data.airlineCode || (data.airlineName || "✈").slice(0, 2).toUpperCase();
+  if (data.empty) {
+    $("flight-title").textContent = data.title || "No upcoming flights";
+    $("flight-route").textContent = data.detail || "Let’s fly somewhere.";
+    $("flight-times").textContent = "";
+    $("flight-detail").textContent = "";
+    return;
+  }
+
+  $("flight-title").textContent = data.flight || "Flights";
   $("flight-route").textContent = data.route || "";
   $("flight-times").textContent = data.times || "";
   $("flight-detail").textContent = data.detail || "";
-  $("aircraft-name").textContent = data.equipmentModelName || "";
-  $("flight-dep-code-svg").textContent = data.departureCode || "---";
-  $("flight-arr-code-svg").textContent = data.arrivalCode || "---";
 }
 
 function renderLocal(data) {

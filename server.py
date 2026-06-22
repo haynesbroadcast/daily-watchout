@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Daily Watchout v0.8.8
+Daily Watchout v0.8.9
 Dependency-free local backend + static web server.
 
 Run:
@@ -52,7 +52,7 @@ def read_json(name: str) -> dict:
 
 
 def fetch_json(url: str, timeout: float = 8.0) -> dict:
-    req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.8"})
+    req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.9"})
     with urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -141,7 +141,7 @@ def api_weather() -> dict:
     except Exception as exc:
         fallback = read_json("weather.json")
         fallback["freshness"] = {"state": "stale", "label": "Stale"}
-        fallback["detail"] = f"Weather fallback loaded. {type(exc).__name__}"
+        fallback["detail"] = f"Weather using saved data. {type(exc).__name__}"
         fallback["timeline"] = []
         return fallback
 
@@ -257,7 +257,7 @@ def api_worldcup() -> dict:
     except Exception as exc:
         fallback = read_json("worldcup.json")
         fallback["freshness"] = {"state": "stale", "label": "Stale"}
-        fallback["note"] = f"World Cup fallback loaded. {type(exc).__name__}"
+        fallback["note"] = f"World Cup schedule is temporarily using saved data. {type(exc).__name__}"
         return fallback
 
 
@@ -300,41 +300,23 @@ def api_caltrain() -> dict:
 
 
 def api_market() -> dict:
-    now = datetime.now()
-    markets = [
-        {"name": "Palo Alto", "days": ["Saturday"], "start": "08:00", "end": "12:00", "displayHours": "Sat 8 AM–noon"},
-        {"name": "Redwood City", "days": ["Saturday"], "start": "08:00", "end": "12:00", "displayHours": "Sat 8 AM–noon", "season": [4, 11]},
-        {"name": "College of San Mateo", "days": ["Saturday"], "start": "09:00", "end": "13:00", "displayHours": "Sat 9 AM–1 PM"},
-        {"name": "Mountain View", "days": ["Sunday"], "start": "09:00", "end": "13:00", "displayHours": "Sun 9 AM–1 PM"},
-        {"name": "Sunnyvale", "days": ["Saturday"], "start": "09:00", "end": "13:00", "displayHours": "Sat 9 AM–1 PM"},
-    ]
-    weekday = now.strftime("%A")
-    todays = []
-    for m in markets:
-        if weekday not in m["days"]:
-            continue
-        season = m.get("season")
-        if season and not (season[0] <= now.month <= season[1]):
-            todays.append({**m, "state": "closed", "label": "Out of season", "hours": m["displayHours"]})
-            continue
-        sh, sm = [int(x) for x in m["start"].split(":")]
-        eh, em = [int(x) for x in m["end"].split(":")]
-        start_dt = now.replace(hour=sh, minute=sm, second=0, microsecond=0)
-        end_dt = now.replace(hour=eh, minute=em, second=0, microsecond=0)
-        if now < start_dt:
-            state, label = "later", "Later"
-        elif now <= end_dt:
-            state, label = "open", "Open"
-        else:
-            state, label = "closed", "Closed"
-        todays.append({**m, "state": state, "label": label, "hours": m["displayHours"]})
-    order = {"open": 0, "later": 1, "closed": 2}
-    todays.sort(key=lambda m: order.get(m.get("state"), 9))
-    detail = "Rule-based schedules. Verify before making a special trip." if todays else "No selected markets today."
-    return {"freshness": {"state": "local", "label": "Rules"}, "name": "Farmers Markets", "markets": todays, "detail": detail}
-
-
-PINNED_GOLFERS = ["Rory McIlroy", "Tiger Woods", "Scottie Scheffler", "Xander Schauffele", "Collin Morikawa"]
+    today = datetime.now().date()
+    open_markets = []
+    for m in PENINSULA_MARKETS:
+        if today.weekday() in m.get("days", []):
+            open_markets.append({
+                "name": m["name"],
+                "city": m["city"],
+                "hours": m["hours"],
+                "status": "open",
+            })
+    return {
+        "freshness": {"state": "ops", "label": "Local"},
+        "hidden": len(open_markets) == 0,
+        "markets": open_markets,
+        "items": open_markets,
+        "detail": "" if open_markets else "No regular Peninsula markets tracked for today.",
+    }
 
 
 def decorate_golfer(name: str) -> tuple[str, bool, bool]:
@@ -508,7 +490,7 @@ def api_golf() -> dict:
     except Exception as exc:
         fallback = read_json("golf.json")
         fallback["freshness"] = {"state": "stale", "label": "Stale"}
-        fallback["note"] = f"Golf fallback loaded. {type(exc).__name__}"
+        fallback["note"] = f"Golf using saved data. {type(exc).__name__}"
         return fallback
 
 
@@ -565,13 +547,12 @@ def api_static(name: str) -> dict:
 
 
 def api_flights() -> dict:
-    """Flight card. Uses local fallback if Flighty integration is unavailable in this build."""
     try:
-        # Prefer Flighty DB only if this build has the expected helpers/config.
         if "FLIGHTY_DB" in globals() and FLIGHTY_DB.exists():
             import sqlite3
             conn = sqlite3.connect(str(FLIGHTY_DB))
             conn.row_factory = sqlite3.Row
+            now_ts = int(datetime.now().timestamp())
             row = conn.execute("""
                 SELECT
                   al.iata AS airlineCode,
@@ -579,11 +560,9 @@ def api_flights() -> dict:
                   f.number AS flightNumber,
                   dep.iata AS departureCode,
                   arr.iata AS arrivalCode,
-                  f.departureGate,
-                  datetime(f.departureScheduleGateOriginal, 'unixepoch', 'localtime') AS depScheduled,
-                  datetime(f.departureScheduleGateEstimated, 'unixepoch', 'localtime') AS depEstimated,
-                  datetime(f.arrivalScheduleGateOriginal, 'unixepoch', 'localtime') AS arrScheduled,
-                  datetime(f.arrivalScheduleGateEstimated, 'unixepoch', 'localtime') AS arrEstimated,
+                  f.arrivalGate,
+                  f.arrivalScheduleGateEstimated AS arrEstimated,
+                  f.arrivalScheduleGateOriginal AS arrScheduled,
                   f.equipmentModelName,
                   f.isCancelled
                 FROM Flight f
@@ -591,52 +570,43 @@ def api_flights() -> dict:
                 LEFT JOIN Airline al ON al.id = f.airlineId
                 LEFT JOIN Airport dep ON dep.id = f.departureAirportId
                 LEFT JOIN Airport arr ON arr.id = f.actualArrivalAirportId
-                WHERE al.iata = 'AS'
-                  AND f.number = '236'
-                  AND uf.deleted IS NULL
+                WHERE uf.deleted IS NULL
                   AND f.deleted IS NULL
-                ORDER BY f.lastKnownDepartureDate DESC
+                  AND COALESCE(f.arrivalScheduleGateEstimated, f.arrivalScheduleGateOriginal, f.lastKnownArrivalDate) > ?
+                ORDER BY COALESCE(f.arrivalScheduleGateEstimated, f.arrivalScheduleGateOriginal, f.lastKnownArrivalDate) ASC
                 LIMIT 1;
-            """).fetchone()
+            """, (now_ts - 7200,)).fetchone()
             conn.close()
             if row:
-                def fmt_time(value):
-                    if not value:
-                        return ""
+                def fmt(ts):
                     try:
-                        return datetime.fromisoformat(value).strftime("%-I:%M %p")
+                        return datetime.fromtimestamp(int(ts)).strftime("%-I:%M %p")
                     except Exception:
-                        return value
-                dep_e = row["depEstimated"] or row["depScheduled"]
-                arr_e = row["arrEstimated"] or row["arrScheduled"]
-                gate = f" · Gate {row['departureGate']}" if row["departureGate"] else ""
+                        return ""
+                flight_no = f"{row['airlineCode'] or ''}{row['flightNumber'] or ''}".strip()
+                route = f"{row['departureCode']} → {row['arrivalCode']}"
+                arr = fmt(row["arrEstimated"] or row["arrScheduled"])
+                gate = f" · Gate {row['arrivalGate']}" if row["arrivalGate"] else ""
                 return {
-                    "freshness": {"state": "fresh", "label": "Flighty"},
-                    "flight": f"{row['airlineCode']}{row['flightNumber']}",
-                    "airlineCode": row["airlineCode"],
-                    "airlineName": row["airlineName"],
-                    "departureCode": row["departureCode"],
-                    "arrivalCode": row["arrivalCode"],
-                    "route": f"{row['departureCode']} → {row['arrivalCode']}",
-                    "times": f"Departs {fmt_time(dep_e)}{gate} · Arrives {fmt_time(arr_e)}",
-                    "detail": "Cancelled" if row["isCancelled"] else "tracking normally",
+                    "freshness": {"state": "fresh", "label": "Flight"},
+                    "flight": flight_no,
+                    "route": route,
+                    "times": f"Arrives {arr}{gate}" if arr else "",
+                    "detail": "cancelled" if row["isCancelled"] else "tracking normally",
                     "equipmentModelName": row["equipmentModelName"],
                 }
     except Exception:
         pass
 
-    fallback = read_json("flights.json")
-    text = " ".join(str(fallback.get(k, "")) for k in ["detail", "times", "status"]).lower()
-    if "unavailable" in text or "landed" in text or "arrived" in text:
-        return {"freshness": {"state": "ops", "label": "Clear"}, "hidden": True}
-    fallback["freshness"] = fallback.get("freshness", {"state": "ops", "label": "Flight"})
-    return fallback
+    return {
+        "freshness": {"state": "ops", "label": "Clear"},
+        "flight": "",
+        "hidden": False,
+        "empty": True,
+        "title": "No upcoming flights",
+        "detail": "Let’s fly somewhere.",
+    }
 
-
-BAD_OUTLOOK_WORDS = [
-    "fallback", "loaded", "unavailable", "connected", "module", "api",
-    "endpoint", "stub", "flighty lookup", "debug"
-]
 
 def daypart_label(now=None) -> str:
     now = now or datetime.now()
@@ -656,8 +626,8 @@ def scrub_user_copy(text: str) -> str:
         return ""
     out = text
     replacements = {
-        "Weather fallback loaded.": "",
-        "Weather fallback loaded": "",
+        "Weather using saved data.": "",
+        "Weather using saved data": "",
         "Flighty lookup unavailable": "",
         "flighty lookup unavailable": "",
         "fallback": "",
@@ -732,73 +702,173 @@ def useful_golf_sentence(golf: dict) -> str:
     return f"{tournament}: {name} is on top at {score}." if score else ""
 
 
-def api_summary() -> dict:
-    """
-    Outlook should describe Alex's day, not the software.
-    It is time-aware and must not expose fallback/API/debug language.
-    """
-    pieces = [daypart_label()]
-    tags = []
 
-    def try_call(fn_name):
+# --- v0.8.9 usefulness helpers ---
+def safe_temp(value):
+    if value in (None, "", "--", "--*", "None"):
+        return ""
+    s = str(value).replace("*", "°").strip()
+    if s in ("--°", "--"):
+        return ""
+    return s
+
+def human_opening(now=None, facts=None):
+    now = now or datetime.now()
+    facts = facts or {}
+    weekday = now.strftime("%A")
+    hour = now.hour
+    if weekday == "Friday":
+        base = "Happy Friday. We made it."
+    elif weekday == "Tuesday":
+        base = "Taco Tuesday."
+    elif weekday == "Sunday":
+        base = "Slow Sunday."
+    elif hour < 5:
+        base = "Still up?"
+    elif hour < 12:
+        base = "Good morning."
+    elif hour < 17:
+        base = "Good afternoon."
+    elif hour < 21:
+        base = "Good evening."
+    else:
+        base = "Tonight."
+    try:
+        if weekday == "Tuesday" and (facts.get("worldcup") or {}).get("matches"):
+            base = "Taco Tuesday with World Cup on the menu."
+    except Exception:
+        pass
+    return base
+
+def clean_sentence(text):
+    if not text:
+        return ""
+    s = str(text)
+    banned = ["fallback", "loaded", "unavailable", "connected", "module", "api", "endpoint", "stub", "debug", "flighty lookup"]
+    if any(b in s.lower() for b in banned):
+        return ""
+    s = " ".join(s.replace("--*", "").replace("--°", "").replace(": --", "").split()).strip(" .;")
+    return s + "." if s else ""
+
+def is_valid_weather(weather):
+    if not isinstance(weather, dict):
+        return False
+    joined = " ".join(str(weather.get(k, "")) for k in ["temperature", "note", "detail"]).lower()
+    if "--" in joined or "fallback" in joined or "stale" in joined:
+        return False
+    return bool(safe_temp(weather.get("temperature")) or weather.get("note") or weather.get("detail"))
+
+PENINSULA_MARKETS = [
+    {"name": "Palo Alto Farmers Market", "city": "Palo Alto", "days": [6], "hours": "8 AM–12 PM"},
+    {"name": "California Avenue Farmers Market", "city": "Palo Alto", "days": [0], "hours": "9 AM–1 PM"},
+    {"name": "Mountain View Farmers Market", "city": "Mountain View", "days": [6], "hours": "9 AM–1 PM"},
+    {"name": "College of San Mateo Farmers Market", "city": "San Mateo", "days": [6], "hours": "9 AM–1 PM"},
+    {"name": "Sunnyvale Farmers Market", "city": "Sunnyvale", "days": [5], "hours": "9 AM–1 PM"},
+    {"name": "Redwood City Kiwanis Farmers Market", "city": "Redwood City", "days": [5], "hours": "8 AM–1 PM"},
+    {"name": "Burlingame Fresh Market", "city": "Burlingame", "days": [6], "hours": "9 AM–1:30 PM"},
+    {"name": "Menlo Park Farmers Market", "city": "Menlo Park", "days": [6], "hours": "9 AM–1 PM"},
+    {"name": "San Carlos Farmers Market", "city": "San Carlos", "days": [6], "hours": "9 AM–1 PM"},
+]
+
+SPANISH_ROTATION = [
+    {"phrase": "¿Qué onda? ¿Todo bien?", "meaning": "What’s up? Everything good?", "example": "¿Qué onda? ¿Todo bien con la mesa?", "note": "Casual, friendly opener."},
+    {"phrase": "La neta, está bien chido.", "meaning": "Honestly, it’s really cool.", "example": "La neta, este lugar está bien chido.", "note": "La neta = honestly / for real."},
+    {"phrase": "¿Me das otra chela?", "meaning": "Can I get another beer?", "example": "Cuando puedas, ¿me das otra chela?", "note": "Chela = beer, casual Mexican Spanish."},
+    {"phrase": "No manches, qué rico.", "meaning": "Damn, that’s delicious.", "example": "No manches, qué rico está este taco.", "note": "Very casual; use in relaxed settings."},
+    {"phrase": "Me late este lugar.", "meaning": "I’m into this place.", "example": "Me late este lugar para cenar.", "note": "Me late = I like it / it works for me."},
+    {"phrase": "Ando bien cansado.", "meaning": "I’m really tired.", "example": "Ando bien cansado, pero sí me echo un trago.", "note": "Ando = I’m feeling / I’m going around as."},
+    {"phrase": "¿Qué recomiendas?", "meaning": "What do you recommend?", "example": "Es mi primera vez aquí, ¿qué recomiendas?", "note": "Useful everywhere."},
+]
+
+def sports_line(golf):
+    if not isinstance(golf, dict):
+        return ""
+    leaders = golf.get("leaders") or []
+    if not leaders:
+        return ""
+    tournament = golf.get("tournament") or "Golf"
+    top = leaders[0]
+    name = top.get("name") or top.get("displayName") or "the leader"
+    score = top.get("score") or ""
+    status = " ".join(str(x).lower() for x in [golf.get("note",""), golf.get("subhead",""), top.get("statusDetail","")])
+    if any(w in status for w in ["won", "complete", "final", "wrapped"]):
+        return f"{name} won the {tournament} at {score}." if score else f"{name} won the {tournament}."
+    return f"{tournament}: {name} leads at {score}." if score else f"{tournament} is live."
+# --- end v0.8.9 helpers ---
+
+
+def api_summary() -> dict:
+    def call(name):
         try:
-            fn = globals().get(fn_name)
+            fn = globals().get(name)
             return fn() if callable(fn) else None
         except Exception:
             return None
 
-    weather = try_call("api_weather")
-    w_sentence = useful_weather_sentence(weather)
-    if w_sentence:
-        pieces.append(w_sentence)
+    facts = {
+        "weather": call("api_weather"),
+        "market": call("api_market"),
+        "flights": call("api_flights"),
+        "golf": call("api_golf"),
+        "worldcup": call("api_worldcup"),
+        "house": call("api_house"),
+        "local": call("api_local"),
+    }
+
+    pieces = [human_opening(facts=facts)]
+    tags = []
+
+    weather = facts["weather"]
+    if is_valid_weather(weather):
+        sentence = clean_sentence(weather.get("note") or weather.get("detail") or "")
+        temp = safe_temp(weather.get("temperature"))
+        if sentence:
+            pieces.append(sentence)
+        elif temp:
+            pieces.append(f"It’s around {temp}; check the temp curve before heading out.")
         tags.append("Weather")
 
-    house = try_call("api_house")
+    house = facts["house"]
     if isinstance(house, dict) and not house.get("hidden"):
         items = house.get("items") or []
         if items:
-            text = items[0].get("detail") or items[0].get("title") or ""
-            text = scrub_user_copy(text)
-            if text:
-                pieces.append(text)
+            line = clean_sentence(items[0].get("detail") or items[0].get("title") or "")
+            if line:
+                pieces.append(line)
                 tags.append("House")
 
-    flight = try_call("api_flights")
-    f_sentence = useful_flight_sentence(flight)
-    if f_sentence:
-        pieces.append(f_sentence)
-        tags.append("Flights")
+    flights = facts["flights"]
+    if isinstance(flights, dict) and not flights.get("hidden") and flights.get("flight"):
+        route = flights.get("route", "")
+        detail = flights.get("detail", "tracking normally")
+        times = flights.get("times", "")
+        arrival = ""
+        if "Arrives" in times:
+            arrival = " · ".join([p for p in times.split(" · ") if "arriv" in p.lower()])
+        line = clean_sentence(f"{flights.get('flight')} {route}: {detail}. {arrival}")
+        if line:
+            pieces.append(line)
+            tags.append("Flights")
 
-    golf = try_call("api_golf")
-    g_sentence = useful_golf_sentence(golf)
-    if g_sentence:
-        pieces.append(g_sentence)
+    gline = clean_sentence(sports_line(facts["golf"]))
+    if gline:
+        pieces.append(gline)
         tags.append("Golf")
 
-    local = try_call("api_local")
-    if isinstance(local, dict):
+    local = facts["local"]
+    if isinstance(local, dict) and not local.get("hidden"):
         title = local.get("title") or ""
         detail = local.get("detail") or ""
         if title and title not in ("Local Picks", "Art, wine, festivals"):
-            sentence = scrub_user_copy(f"{title}: {detail}")
-            if sentence:
-                pieces.append(sentence)
+            line = clean_sentence(f"{title}: {detail}")
+            if line:
+                pieces.append(line)
                 tags.append("Local")
 
-    # Remove any accidental software/plumbing wording.
-    clean = []
-    for p in pieces:
-        p = scrub_user_copy(p)
-        if p and not any(word in p.lower() for word in BAD_OUTLOOK_WORDS):
-            clean.append(p)
-
-    copy = " ".join(clean).strip()
-    if not copy:
-        copy = f"{daypart_label()} Daily Watchout is ready."
-
+    clean = [p for p in pieces if p and not any(b in p.lower() for b in ["fallback", "unavailable", "loaded", "api", "module", "--"])]
     return {
         "freshness": {"state": "ops", "label": "Current"},
-        "copy": copy,
+        "copy": " ".join(clean[:5]),
         "tags": (tags or ["Today"])[:4],
     }
 
@@ -845,17 +915,26 @@ def api_house() -> dict:
 
 
 def api_spanish() -> dict:
+    today = datetime.now().date()
+    phrase = SPANISH_ROTATION[today.toordinal() % len(SPANISH_ROTATION)]
     try:
-        return {"freshness":{"state":"ops","label":"Daily"},"phrase":"La neta, está bien chido.","meaning":"Honestly, it’s really cool.","example":"La neta, este lugar está bien chido.","note":"La neta = honestly / for real."}
-    except Exception as exc:
-        return {"freshness":{"state":"error","label":"Error"},"error":type(exc).__name__,"message":str(exc)}
-
+        ai = openai_json(
+            "Create one useful conversational Mexican Spanish phrase for a bar or restaurant context. Natural, a little raza, not textbook. Include phrase, meaning, example, and note. Do not repeat the supplied phrase exactly unless it is ideal.",
+            {"date": today.isoformat(), "seed_phrase": phrase},
+            {"phrase": "string", "meaning": "string", "example": "string", "note": "string"},
+            86400,
+        )
+        if ai and ai.get("phrase"):
+            return {"freshness": {"state": "fresh", "label": "AI"}, **ai}
+    except Exception:
+        pass
+    return {"freshness": {"state": "ops", "label": "Daily"}, **phrase}
 
 
 def fetch_feed_items(url: str, source: str, limit: int = 6) -> list[dict]:
     """Fetch RSS or Atom items. Never raises."""
     try:
-        req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.8"})
+        req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.9"})
         with urlopen(req, timeout=8) as resp:
             raw = resp.read()
         root = ET.fromstring(raw)
@@ -1120,7 +1199,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     os.chdir(ROOT)
-    print(f"Daily Watchout v0.8.8 serving http://localhost:{PORT}")
+    print(f"Daily Watchout v0.8.9 serving http://localhost:{PORT}")
     print("Press Ctrl+C to stop.")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
