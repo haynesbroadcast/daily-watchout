@@ -167,6 +167,8 @@ function renderWorldCup(data) {
 }
 
 function renderFlights(data) {
+  if (data.hidden) { const card = $("flights-card"); if (card) card.hidden = true; return; }
+
   setFreshness("flights-status", data.freshness);
   $("flight-code").textContent = data.flight || "Flight";
   $("flight-airline").textContent = data.airlineName || "";

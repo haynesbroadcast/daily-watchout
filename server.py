@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Daily Watchout v0.8.7
+Daily Watchout v0.8.8
 Dependency-free local backend + static web server.
 
 Run:
@@ -52,7 +52,7 @@ def read_json(name: str) -> dict:
 
 
 def fetch_json(url: str, timeout: float = 8.0) -> dict:
-    req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.7"})
+    req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.8"})
     with urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
@@ -626,92 +626,180 @@ def api_flights() -> dict:
         pass
 
     fallback = read_json("flights.json")
-    fallback["freshness"] = fallback.get("freshness", {"state": "stale", "label": "Fallback"})
+    text = " ".join(str(fallback.get(k, "")) for k in ["detail", "times", "status"]).lower()
+    if "unavailable" in text or "landed" in text or "arrived" in text:
+        return {"freshness": {"state": "ops", "label": "Clear"}, "hidden": True}
+    fallback["freshness"] = fallback.get("freshness", {"state": "ops", "label": "Flight"})
     return fallback
+
+
+BAD_OUTLOOK_WORDS = [
+    "fallback", "loaded", "unavailable", "connected", "module", "api",
+    "endpoint", "stub", "flighty lookup", "debug"
+]
+
+def daypart_label(now=None) -> str:
+    now = now or datetime.now()
+    h = now.hour
+    if h < 5:
+        return "Still up?"
+    if h < 12:
+        return "Good morning."
+    if h < 17:
+        return "Good afternoon."
+    if h < 21:
+        return "Good evening."
+    return "Tonight."
+
+def scrub_user_copy(text: str) -> str:
+    if not text:
+        return ""
+    out = text
+    replacements = {
+        "Weather fallback loaded.": "",
+        "Weather fallback loaded": "",
+        "Flighty lookup unavailable": "",
+        "flighty lookup unavailable": "",
+        "fallback": "",
+        "loaded": "",
+        "unavailable": "",
+    }
+    for k, v in replacements.items():
+        out = out.replace(k, v)
+    out = " ".join(out.split())
+    return out.strip(" .;") + ("." if out.strip(" .;") else "")
+
+def useful_weather_sentence(weather: dict) -> str:
+    if not isinstance(weather, dict):
+        return ""
+    temp = weather.get("temperature") or ""
+    detail = weather.get("detail") or ""
+    note = scrub_user_copy(weather.get("note") or "")
+    # Never expose fallback/stale wording.
+    if note and not any(w in note.lower() for w in BAD_OUTLOOK_WORDS):
+        return note
+    if temp:
+        return f"Weather is around {temp}; check the temperature curve before heading out."
+    if detail and not any(w in detail.lower() for w in BAD_OUTLOOK_WORDS):
+        return scrub_user_copy(detail)
+    return ""
+
+def flight_is_stale(flight: dict) -> bool:
+    if not isinstance(flight, dict):
+        return True
+    text = " ".join(str(flight.get(k, "")) for k in ["detail", "times", "status", "route"]).lower()
+    if "landed" in text or "arrived" in text:
+        return True
+    # If this is yesterday's AS236 fallback/static copy, don't mention it.
+    if "flighty lookup unavailable" in text or "unavailable" in text:
+        return True
+    return False
+
+def useful_flight_sentence(flight: dict) -> str:
+    if not isinstance(flight, dict) or not flight.get("flight") or flight_is_stale(flight):
+        return ""
+    flight_no = flight.get("flight")
+    route = flight.get("route", "")
+    times = flight.get("times", "")
+    detail = flight.get("detail", "tracking normally")
+    if "arrives" in times.lower():
+        arrival_part = times
+        # After departure, arrival matters more than departure; keep whole line only if concise.
+        if " · " in arrival_part:
+            chunks = [c for c in arrival_part.split(" · ") if "arriv" in c.lower() or "gate" in c.lower()]
+            if chunks:
+                arrival_part = " · ".join(chunks)
+        return f"{flight_no} {route}: {detail}; {arrival_part.lower()}."
+    return f"{flight_no} {route}: {detail}."
+
+def useful_golf_sentence(golf: dict) -> str:
+    if not isinstance(golf, dict):
+        return ""
+    tournament = golf.get("tournament") or "Golf"
+    leaders = golf.get("leaders") or []
+    subhead = (golf.get("subhead") or "").lower()
+    freshness = (golf.get("freshness") or {}).get("label", "").lower()
+    if not leaders:
+        return ""
+    top = leaders[0]
+    name = top.get("name") or top.get("displayName") or "the winner"
+    score = top.get("score") or ""
+    status = " ".join([subhead, str(top.get("statusDetail","")).lower(), freshness])
+    if "complete" in status or "final" in status or "winner" in status or "wrapped" in status:
+        return f"{name} won the {tournament} at {score}." if score else f"{name} won the {tournament}."
+    if "round" in status or "thru" in status or "in progress" in status or (golf.get("freshness") or {}).get("state") == "fresh":
+        return f"{tournament}: {name} leads at {score}." if score else f"{tournament} is live."
+    return f"{tournament}: {name} is on top at {score}." if score else ""
+
 
 def api_summary() -> dict:
     """
-    Safe Morning Read. This must never throw: it calls modules individually and
-    degrades gracefully if any module is broken.
+    Outlook should describe Alex's day, not the software.
+    It is time-aware and must not expose fallback/API/debug language.
     """
-    pieces = []
-    tags = ["Personal", "No work"]
+    pieces = [daypart_label()]
+    tags = []
 
     def try_call(fn_name):
         try:
             fn = globals().get(fn_name)
-            if not callable(fn):
-                return None
-            return fn()
+            return fn() if callable(fn) else None
         except Exception:
             return None
 
-    # Weather
     weather = try_call("api_weather")
-    if isinstance(weather, dict):
-        note = weather.get("note") or ""
-        temp = weather.get("temperature") or ""
-        detail = weather.get("detail") or ""
-        if note:
-            pieces.append(note.split(".")[0] + ".")
-        elif temp:
-            pieces.append(f"Weather is {temp}.")
-        if "Father" in detail:
-            tags.append("Holiday")
+    w_sentence = useful_weather_sentence(weather)
+    if w_sentence:
+        pieces.append(w_sentence)
+        tags.append("Weather")
 
-    # Flight
-    flight = try_call("api_flights")
-    if isinstance(flight, dict) and flight.get("flight"):
-        flight_no = flight.get("flight")
-        route = flight.get("route", "")
-        detail = flight.get("detail", "tracking normally")
-        times = flight.get("times", "")
-        line = f"{flight_no}"
-        if route:
-            line += f" · {route}"
-        if detail:
-            line += f" is {detail}"
-        if times:
-            line += f"; {times.lower()}"
-        pieces.append(line + ".")
-
-    # Golf
-    golf = try_call("api_golf")
-    if isinstance(golf, dict):
-        leaders = golf.get("leaders") or []
-        if leaders:
-            leader = leaders[0]
-            tournament = golf.get("tournament", "Golf")
-            name = leader.get("name") or leader.get("displayName") or "leader"
-            score = leader.get("score") or ""
-            if score:
-                pieces.append(f"{tournament}: {name} leads at {score}.")
-            else:
-                pieces.append(f"{tournament} is live.")
-
-    # Local
-    local = try_call("api_local")
-    if isinstance(local, dict):
-        title = local.get("title")
-        detail = local.get("detail")
-        if title and title not in ("Local Picks", "Art, wine, festivals"):
-            pieces.append(f"{title}: {detail}.")
-
-    # House
     house = try_call("api_house")
     if isinstance(house, dict) and not house.get("hidden"):
         items = house.get("items") or []
         if items:
-            pieces.append((items[0].get("detail") or items[0].get("title") or "").rstrip(".") + ".")
+            text = items[0].get("detail") or items[0].get("title") or ""
+            text = scrub_user_copy(text)
+            if text:
+                pieces.append(text)
+                tags.append("House")
 
-    copy = " ".join([p for p in pieces if p]).strip()
+    flight = try_call("api_flights")
+    f_sentence = useful_flight_sentence(flight)
+    if f_sentence:
+        pieces.append(f_sentence)
+        tags.append("Flights")
+
+    golf = try_call("api_golf")
+    g_sentence = useful_golf_sentence(golf)
+    if g_sentence:
+        pieces.append(g_sentence)
+        tags.append("Golf")
+
+    local = try_call("api_local")
+    if isinstance(local, dict):
+        title = local.get("title") or ""
+        detail = local.get("detail") or ""
+        if title and title not in ("Local Picks", "Art, wine, festivals"):
+            sentence = scrub_user_copy(f"{title}: {detail}")
+            if sentence:
+                pieces.append(sentence)
+                tags.append("Local")
+
+    # Remove any accidental software/plumbing wording.
+    clean = []
+    for p in pieces:
+        p = scrub_user_copy(p)
+        if p and not any(word in p.lower() for word in BAD_OUTLOOK_WORDS):
+            clean.append(p)
+
+    copy = " ".join(clean).strip()
     if not copy:
-        copy = "Good morning. Daily Watchout is running."
+        copy = f"{daypart_label()} Daily Watchout is ready."
 
     return {
-        "freshness": {"state": "ops", "label": "Stable"},
+        "freshness": {"state": "ops", "label": "Current"},
         "copy": copy,
-        "tags": tags[:4],
+        "tags": (tags or ["Today"])[:4],
     }
 
 
@@ -767,7 +855,7 @@ def api_spanish() -> dict:
 def fetch_feed_items(url: str, source: str, limit: int = 6) -> list[dict]:
     """Fetch RSS or Atom items. Never raises."""
     try:
-        req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.7"})
+        req = Request(url, headers={"User-Agent": "DailyWatchout/0.8.8"})
         with urlopen(req, timeout=8) as resp:
             raw = resp.read()
         root = ET.fromstring(raw)
@@ -823,6 +911,7 @@ def brief_score(item: dict) -> int:
     editorial_terms = [
         "interview", "opinion", "essay", "review", "book", "song", "film",
         "podcast", "profile", "conversation", "explains", "q&a",
+        "ask derek", "headlines for", "newsletter", "roundup"
     ]
     score = 0
     for term in current_terms:
@@ -846,6 +935,12 @@ def rewrite_brief_title(item: dict) -> str:
     # Deterministic, conservative: keep source wording but make vague feature headlines less dominant.
     title = item.get("title", "").strip()
     return title
+
+
+def is_bad_brief_item(item: dict) -> bool:
+    title = (item.get("title") or "").lower()
+    bad = ["headlines for", "ask derek anything", "open thread", "podcast", "newsletter"]
+    return any(b in title for b in bad)
 
 def api_brief() -> dict:
     """
@@ -901,6 +996,8 @@ def api_brief() -> dict:
     used_sources = set()
 
     for item in ranked:
+        if is_bad_brief_item(item):
+            continue
         if item.get("score", 0) < 3:
             continue
         if item.get("source") in used_sources:
@@ -917,6 +1014,8 @@ def api_brief() -> dict:
 
     # If we still have too few, fill with source-diverse top items.
     for item in ranked:
+        if is_bad_brief_item(item):
+            continue
         if len(selected) >= 3:
             break
         if item.get("source") in used_sources:
@@ -931,7 +1030,7 @@ def api_brief() -> dict:
 
     # One "interesting read", but not from a source already used if possible.
     interesting = None
-    for item in sorted(candidates, key=lambda x: x.get("score", 0)):
+    for item in sorted([c for c in candidates if not is_bad_brief_item(c)], key=lambda x: x.get("score", 0)):
         if item.get("source") not in used_sources and item.get("url"):
             interesting = item
             break
@@ -1021,7 +1120,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     os.chdir(ROOT)
-    print(f"Daily Watchout v0.8.7 serving http://localhost:{PORT}")
+    print(f"Daily Watchout v0.8.8 serving http://localhost:{PORT}")
     print("Press Ctrl+C to stop.")
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 

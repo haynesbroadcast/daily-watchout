@@ -1,4 +1,4 @@
-# Daily Watchout v0.8.7
+# Daily Watchout v0.8.8
 
 This is the first backend version.
 
@@ -15,8 +15,8 @@ This is the first backend version.
 
 ```bash
 cd ~/Downloads
-unzip -o daily-watchout-v0.8.7.zip
-cd daily-watchout-v0.8.7
+unzip -o daily-watchout-v0.8.8.zip
+cd daily-watchout-v0.8.8
 python3 server.py
 ```
 
@@ -92,7 +92,7 @@ Intentionally hidden for now:
 - tail number
 - Flighty delay forecast metric
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - World Cup card polish:
   - match count
@@ -102,12 +102,12 @@ Intentionally hidden for now:
 - Rachio/Home Assistant moved lower in priority.
 - Future ticketed event reminders are on the backlog.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Fixes World Cup date filtering.
 - ESPN may group late Pacific games under the next date; backend now fetches today + tomorrow and filters by America/Los_Angeles local day.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Golf attempts live ESPN leaderboard data:
   - top 5
@@ -117,7 +117,7 @@ Intentionally hidden for now:
 - Markets are rule-based for Palo Alto, Redwood City, College of San Mateo, Mountain View, and Sunnyvale.
 - Caltrain now shows next Redwood City northbound and southbound departures from local schedule data.
 
-## v0.8.7 patch notes
+## v0.8.8 patch notes
 
 - Restores Flighty-backed `/api/flights`.
 - Caltrain rolls into tomorrow after the final listed departure.
@@ -126,7 +126,7 @@ Intentionally hidden for now:
 - Weather uses a night icon after dark.
 - World Cup card auto-hides after 2026-07-26.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 Dogfood build:
 - Morning Read is now generated from the day instead of changelog text.
@@ -135,7 +135,7 @@ Dogfood build:
 - World Brief pulls source-driven RSS headlines and hides if feeds fail.
 - Countdown card only appears inside useful planning windows.
 
-## v0.8.7 AI editorial layer
+## v0.8.8 AI editorial layer
 
 Optional OpenAI editorial layer:
 - Morning Read is AI-written from fetched facts.
@@ -157,7 +157,7 @@ python3 server.py
 
 Facts come from sources/APIs. AI is the editor, not the source of truth.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 Fixes new personal cards hanging on Loading.
 - House Watch returns visible/fallback data or hides cleanly.
@@ -166,7 +166,7 @@ Fixes new personal cards hanging on Loading.
 - Countdowns hides cleanly when outside the planning window.
 - Added `/api/debug/new-cards` for troubleshooting.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 Content correctness pass:
 - Weather gets an hourly temperature timeline.
@@ -177,7 +177,7 @@ Content correctness pass:
 - Golf now tries harder to normalize total strokes into relative-to-par, with `/api/debug/golf` for inspection if ESPN fields are weird.
 - fx Substack / fx:macro feeds are attempted; if the feed fails, the card simply skips it.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 Stable rebuild from v0.7.0:
 - Golf uses ESPN `event.competitors[].score`, which is relative-to-par.
@@ -186,31 +186,31 @@ Stable rebuild from v0.7.0:
 - Weather timeline includes condition icons.
 - Added On This Day card.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Fixes startup crash caused by missing `api_summary`.
 - Removes accidental standalone `API_` token if present.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Restores missing `api_flights` so route registration can complete.
 - If Flighty DB is present, attempts AS236 lookup.
 - Otherwise falls back to `data/flights.json`.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 Stabilization build:
 - Restores `api_local`.
 - Adds fallback definitions for missing API route functions so the server can boot.
 - Some cards may use fallback/static data until the module-specific logic is re-enabled.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Fixes Morning Read by making `/api/summary` self-contained and defensive.
 - Summary no longer depends on `collect_fact_packet` or other helper chains that may be missing.
 - This build is intended as a stability checkpoint before more feature work.
 
-## v0.8.7 notes
+## v0.8.8 notes
 
 - Re-enables `/api/brief`.
 - Fetches real RSS/Atom feed items.
@@ -218,3 +218,13 @@ Stabilization build:
 - Prioritizes current events over feature/editorial headlines.
 - Keeps links clickable.
 - No generated news claims.
+
+## v0.8.8 notes
+
+Relevance pass:
+- Outlook is time-aware: morning / afternoon / evening / tonight.
+- Outlook bans software-plumbing words like fallback, loaded, unavailable, API, module, debug.
+- Stale/unavailable flights are hidden from Outlook.
+- Flight summary prioritizes arrival once available.
+- Golf summary uses "won" language when the tournament/status is complete.
+- World Brief filters generic "Headlines for..." and "Ask Derek Anything" style items.
